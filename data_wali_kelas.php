@@ -21,7 +21,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $mapel = trim((string) ($_POST['mata_pelajaran_ampuan'] ?? ''));
         $telepon = trim((string) ($_POST['telepon'] ?? ''));
         $email = trim((string) ($_POST['email'] ?? ''));
-        $status = in_array($_POST['status_kepegawaian'] ?? 'PNS', ['PNS', 'PPPK', 'GTY'], true) ? $_POST['status_kepegawaian'] : 'PNS';
+        $statusRaw = (string) ($_POST['status_kepegawaian'] ?? 'PNS');
+        $status = in_array($statusRaw, ['PNS', 'PPPK', 'GTY'], true) ? $statusRaw : 'PNS';
 
         if ($nama === '') {
             set_flash('error', 'Nama wali kelas wajib diisi.');
@@ -102,7 +103,7 @@ $editRow = null;
 if (isset($_GET['edit'])) {
     $stmt = $pdo->prepare('SELECT * FROM wali_kelas WHERE id = ?');
     $stmt->execute([(int) $_GET['edit']]);
-    $editRow = $stmt->fetch();
+    $editRow = $stmt->fetch() ?: null;
 }
 
 require __DIR__ . '/includes/layout_top.php';

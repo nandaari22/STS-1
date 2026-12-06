@@ -19,7 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $nisn = trim((string) ($_POST['nisn'] ?? ''));
         $nama = trim((string) ($_POST['nama'] ?? ''));
         $jk = ($_POST['jenis_kelamin'] ?? 'L') === 'P' ? 'P' : 'L';
-        $kelasId = ($_POST['kelas_id'] ?? '') !== '' ? (int) $_POST['kelas_id'] : null;
+        $kelasRaw = trim((string) ($_POST['kelas_id'] ?? ''));
+        $kelasId = ($kelasRaw !== '' && (int) $kelasRaw > 0) ? (int) $kelasRaw : null;
         $ortu = trim((string) ($_POST['nama_orang_tua'] ?? ''));
         $alamat = trim((string) ($_POST['alamat'] ?? ''));
         $status = ($_POST['status'] ?? 'Aktif') === 'Mutasi' ? 'Mutasi' : 'Aktif';
@@ -112,7 +113,7 @@ $editRow = null;
 if (isset($_GET['edit'])) {
     $stmt = $pdo->prepare('SELECT * FROM siswa WHERE id = ?');
     $stmt->execute([(int) $_GET['edit']]);
-    $editRow = $stmt->fetch();
+    $editRow = $stmt->fetch() ?: null;
 }
 
 require __DIR__ . '/includes/layout_top.php';

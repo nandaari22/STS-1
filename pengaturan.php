@@ -96,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'ketidakhadiran' => $pdo->query('SELECT * FROM ketidakhadiran ORDER BY siswa_id')->fetchAll(),
         ];
         $dateStr = date('Y-m-d');
-        if (ob_get_level() > 0) {
+        while (ob_get_level() > 0) {
             ob_end_clean();
         }
         header('Content-Type: application/json; charset=utf-8');
@@ -107,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'restore_backup') {
         $file = $_FILES['backup_file'] ?? null;
-        if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string) ($file['tmp_name'] ?? ''))) {
             set_flash('error', 'Gagal membaca file backup. Pastikan file JSON dipilih dengan benar.');
             redirect_to('pengaturan.php');
         }
@@ -178,7 +178,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         (string) ($s['kop_baris5'] ?? ''),
                         (string) ($s['kop_baris6'] ?? ''),
                         (string) ($s['kop_baris7'] ?? ''),
-                        (string) ($s['kop_styles'] ?? json_encode(default_kop_styles())),
+                        is_array($s['kop_styles'] ?? null)
+                            ? (json_encode($s['kop_styles']) ?: json_encode(default_kop_styles()))
+                            : (string) ($s['kop_styles'] ?? json_encode(default_kop_styles())),
                     ]);
                 }
 
@@ -202,7 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         (int) $k['id'],
                         (string) ($k['nama_kelas'] ?? ''),
                         (int) ($k['tingkat'] ?? 7),
-                        isset($k['wali_kelas_id']) && $k['wali_kelas_id'] !== '' ? (int) $k['wali_kelas_id'] : null,
+                        isset($k['wali_kelas_id']) && $k['wali_kelas_id'] !== '' && (int) $k['wali_kelas_id'] > 0 ? (int) $k['wali_kelas_id'] : null,
                         (string) ($k['ruang'] ?? ''),
                         (int) ($k['kapasitas'] ?? 32),
                         (string) ($k['tahun_ajaran'] ?? $schoolProfile['tahun_ajaran']),
@@ -231,7 +233,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         (($st['jenis_kelamin'] ?? 'L') === 'P') ? 'P' : 'L',
                         (string) ($st['tempat_lahir'] ?? ''),
                         !empty($st['tanggal_lahir']) ? (string) $st['tanggal_lahir'] : null,
-                        isset($st['kelas_id']) && $st['kelas_id'] !== '' ? (int) $st['kelas_id'] : null,
+                        isset($st['kelas_id']) && $st['kelas_id'] !== '' && (int) $st['kelas_id'] > 0 ? (int) $st['kelas_id'] : null,
                         (string) ($st['nama_orang_tua'] ?? '-'),
                         (string) ($st['alamat'] ?? ''),
                         (($st['status'] ?? 'Aktif') === 'Mutasi') ? 'Mutasi' : 'Aktif',
@@ -247,7 +249,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         isset($n['tp2']) && $n['tp2'] !== null ? (int) $n['tp2'] : null,
                         isset($n['tp3']) && $n['tp3'] !== null ? (int) $n['tp3'] : null,
                         isset($n['sts']) && $n['sts'] !== null ? (int) $n['sts'] : null,
-                        $n['deskripsi'] ?? null,
+                        isset($n['deskripsi']) && $n['deskripsi'] !== null ? (string) $n['deskripsi'] : null,
                     ]);
                 }
 
@@ -294,13 +296,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         (string) ($kop['baris5'] ?? $schoolProfile['kop_baris5']),
                         (string) ($kop['baris6'] ?? $schoolProfile['kop_baris6']),
                         (string) ($kop['baris7'] ?? $schoolProfile['kop_baris7']),
-                        !empty($kop['styles']) ? json_encode($kop['styles']) : json_encode(default_kop_styles()),
+                            !empty($kop['styles'])
+                                ? (is_string($kop['styles']) ? $kop['styles'] : json_safe($kop['styles']))
+                                : json_safe(default_kop_styles()),
                     ]);
                 }
 
                 $teacherIdMap = [];
                 $insWali = $pdo->prepare('INSERT INTO wali_kelas (nip, nama, jenis_kelamin, mata_pelajaran_ampuan, telepon, email, status_kepegawaian) VALUES (?, ?, ?, ?, ?, ?, ?)');
-                foreach ($parsed['teachers'] as $t) {
+                foreach ((is_array($parsed['teachers'] ?? null) ? $parsed['teachers'] : []) as $t) {
+                    if (!is_array($t)) continue;
+                    $statusRaw = (string) ($t['statusKepegawaian'] ?? 'PNS');
                     $insWali->execute([
                         (string) ($t['nip'] ?? ''),
                         (string) ($t['nama'] ?? ''),
@@ -308,19 +314,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         (string) ($t['mataPelajaranAmpuan'] ?? '-'),
                         (string) ($t['telepon'] ?? ''),
                         (string) ($t['email'] ?? ''),
-                        in_array($t['statusKepegawaian'] ?? 'PNS', ['PNS', 'PPPK', 'GTY'], true) ? $t['statusKepegawaian'] : 'PNS',
+                        in_array($statusRaw, ['PNS', 'PPPK', 'GTY'], true) ? $statusRaw : 'PNS',
                     ]);
                     $teacherIdMap[(string) ($t['id'] ?? '')] = (int) $pdo->lastInsertId();
                 }
 
                 $classIdMap = [];
                 $insKelas = $pdo->prepare('INSERT INTO kelas (nama_kelas, tingkat, wali_kelas_id, ruang, kapasitas, tahun_ajaran) VALUES (?, ?, ?, ?, ?, ?)');
-                foreach ($parsed['classes'] as $c) {
+                foreach ((is_array($parsed['classes'] ?? null) ? $parsed['classes'] : []) as $c) {
+                    if (!is_array($c)) continue;
                     $oldWaliId = (string) ($c['waliKelasId'] ?? '');
+                    $mappedWaliId = (int) ($teacherIdMap[$oldWaliId] ?? 0);
                     $insKelas->execute([
                         (string) ($c['namaKelas'] ?? ''),
                         (int) ($c['tingkat'] ?? 7),
-                        $teacherIdMap[$oldWaliId] ?? null,
+                        $mappedWaliId > 0 ? $mappedWaliId : null,
                         (string) ($c['ruang'] ?? ''),
                         (int) ($c['kapasitas'] ?? 32),
                         (string) ($c['tahunAjaran'] ?? $schoolProfile['tahun_ajaran']),
@@ -330,7 +338,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $subjectIdMap = [];
                 $insMapel = $pdo->prepare('INSERT INTO mapel (kode, nama, kelompok, kktp, urutan) VALUES (?, ?, ?, ?, ?)');
-                foreach ($parsed['subjects'] as $sub) {
+                foreach ((is_array($parsed['subjects'] ?? null) ? $parsed['subjects'] : []) as $sub) {
+                    if (!is_array($sub)) continue;
                     $insMapel->execute([
                         (string) ($sub['kode'] ?? ''),
                         (string) ($sub['nama'] ?? ''),
@@ -343,8 +352,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $studentIdMap = [];
                 $insSiswa = $pdo->prepare('INSERT INTO siswa (nis, nisn, nama, jenis_kelamin, tempat_lahir, tanggal_lahir, kelas_id, nama_orang_tua, alamat, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-                foreach ($parsed['students'] as $st) {
+                foreach ((is_array($parsed['students'] ?? null) ? $parsed['students'] : []) as $st) {
+                    if (!is_array($st)) continue;
                     $oldClassId = (string) ($st['kelasId'] ?? '');
+                    $mappedClassId = (int) ($classIdMap[$oldClassId] ?? 0);
                     $insSiswa->execute([
                         (string) ($st['nis'] ?? ''),
                         (string) ($st['nisn'] ?? ''),
@@ -352,7 +363,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         (($st['jenisKelamin'] ?? 'L') === 'P') ? 'P' : 'L',
                         (string) ($st['tempatLahir'] ?? ''),
                         !empty($st['tanggalLahir']) ? (string) $st['tanggalLahir'] : null,
-                        $classIdMap[$oldClassId] ?? null,
+                        $mappedClassId > 0 ? $mappedClassId : null,
                         (string) ($st['namaOrangTua'] ?? '-'),
                         (string) ($st['alamat'] ?? ''),
                         (($st['status'] ?? 'Aktif') === 'Mutasi') ? 'Mutasi' : 'Aktif',
@@ -361,9 +372,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $insNilai = $pdo->prepare('INSERT INTO nilai_sts (siswa_id, mapel_id, tp1, tp2, tp3, sts, deskripsi) VALUES (?, ?, ?, ?, ?, ?, ?)');
-                foreach (($parsed['grades'] ?? []) as $g) {
-                    $sid = $studentIdMap[(string) ($g['studentId'] ?? '')] ?? 0;
-                    $mid = $subjectIdMap[(string) ($g['subjectId'] ?? '')] ?? 0;
+                foreach ((is_array($parsed['grades'] ?? null) ? $parsed['grades'] : []) as $g) {
+                    if (!is_array($g)) continue;
+                    $sid = (int) ($studentIdMap[(string) ($g['studentId'] ?? '')] ?? 0);
+                    $mid = (int) ($subjectIdMap[(string) ($g['subjectId'] ?? '')] ?? 0);
                     if ($sid > 0 && $mid > 0) {
                         $insNilai->execute([
                             $sid,
@@ -372,14 +384,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             isset($g['tp2']) && $g['tp2'] !== null ? (int) $g['tp2'] : null,
                             isset($g['tp3']) && $g['tp3'] !== null ? (int) $g['tp3'] : null,
                             isset($g['nilai']) && $g['nilai'] !== null ? (int) $g['nilai'] : null,
-                            $g['deskripsi'] ?? null,
+                            isset($g['deskripsi']) && $g['deskripsi'] !== null ? (string) $g['deskripsi'] : null,
                         ]);
                     }
                 }
 
                 $insAbsen = $pdo->prepare('INSERT INTO ketidakhadiran (siswa_id, sakit, izin, alpha, catatan_wali_kelas) VALUES (?, ?, ?, ?, ?)');
-                foreach (($parsed['attendance'] ?? []) as $a) {
-                    $sid = $studentIdMap[(string) ($a['studentId'] ?? '')] ?? 0;
+                foreach ((is_array($parsed['attendance'] ?? null) ? $parsed['attendance'] : []) as $a) {
+                    if (!is_array($a)) continue;
+                    $sid = (int) ($studentIdMap[(string) ($a['studentId'] ?? '')] ?? 0);
                     if ($sid > 0) {
                         $insAbsen->execute([
                             $sid,
@@ -392,7 +405,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            $pdo->commit();
+            if ($pdo->inTransaction()) {
+                $pdo->commit();
+            }
             $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
             set_flash('success', 'Database berhasil dipulihkan (Restore) dari file backup!');
         } catch (Throwable $e) {

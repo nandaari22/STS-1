@@ -80,6 +80,20 @@ if (!defined('DB_DRIVER')) {
     }
 }
 
+if (!function_exists('str_starts_with')) {
+    function str_starts_with(string $haystack, string $needle): bool
+    {
+        return $needle === '' || strncmp($haystack, $needle, strlen($needle)) === 0;
+    }
+}
+
+if (!function_exists('str_contains')) {
+    function str_contains(string $haystack, string $needle): bool
+    {
+        return $needle === '' || strpos($haystack, $needle) !== false;
+    }
+}
+
 function parseMysqlHostPort(string $rawHost, int $defaultPort): array
 {
     $trimmed = trim($rawHost);
@@ -275,19 +289,33 @@ function get_pdo(): PDO
     return $pdo;
 }
 
-function e(?string $value): string
+function e(string|int|float|bool|null $value): string
 {
-    return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
+    if ($value === null || is_bool($value)) {
+        return '';
+    }
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
-function to_lower(string $value): string
+function to_lower(?string $value): string
 {
-    return function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
+    $str = (string) ($value ?? '');
+    return function_exists('mb_strtolower') ? mb_strtolower($str, 'UTF-8') : strtolower($str);
+}
+
+function json_safe(mixed $value): string
+{
+    $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+    if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) {
+        $flags |= JSON_INVALID_UTF8_SUBSTITUTE;
+    }
+    $encoded = json_encode($value, $flags);
+    return is_string($encoded) ? $encoded : 'null';
 }
 
 function csrf_token(): string
 {
-    if (empty($_SESSION['csrf_token'])) {
+    if (empty($_SESSION['csrf_token']) || !is_string($_SESSION['csrf_token'])) {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
     return $_SESSION['csrf_token'];
@@ -296,7 +324,8 @@ function csrf_token(): string
 function verify_csrf(): void
 {
     $token = $_POST['csrf_token'] ?? '';
-    if (!is_string($token) || empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
+    $sessionToken = $_SESSION['csrf_token'] ?? '';
+    if (!is_string($token) || !is_string($sessionToken) || $sessionToken === '' || !hash_equals($sessionToken, $token)) {
         http_response_code(403);
         exit('Token keamanan (CSRF) tidak valid. Silakan muat ulang halaman.');
     }
@@ -339,50 +368,104 @@ function default_kop_styles(): array
     ];
 }
 
+function ensure_school_columns(PDO $pdo): void
+{
+    static $checked = false;
+    if ($checked) {
+        return;
+    }
+    $checked = true;
+
+    try {
+        $cols = [];
+        foreach ($pdo->query('SHOW COLUMNS FROM sekolah')->fetchAll() as $col) {
+            if (isset($col['Field'])) {
+                $cols[(string) $col['Field']] = true;
+            }
+        }
+        $alterMap = [
+            'app_name' => "ALTER TABLE `sekolah` ADD COLUMN `app_name` varchar(100) DEFAULT 'SiSTS SMP'",
+            'app_logo' => 'ALTER TABLE `sekolah` ADD COLUMN `app_logo` mediumtext',
+            'logo_kiri' => 'ALTER TABLE `sekolah` ADD COLUMN `logo_kiri` mediumtext',
+            'logo_kanan' => 'ALTER TABLE `sekolah` ADD COLUMN `logo_kanan` mediumtext',
+            'kop_baris1' => "ALTER TABLE `sekolah` ADD COLUMN `kop_baris1` varchar(255) DEFAULT ''",
+            'kop_baris2' => "ALTER TABLE `sekolah` ADD COLUMN `kop_baris2` varchar(255) DEFAULT ''",
+            'kop_baris3' => "ALTER TABLE `sekolah` ADD COLUMN `kop_baris3` varchar(255) DEFAULT ''",
+            'kop_baris4' => "ALTER TABLE `sekolah` ADD COLUMN `kop_baris4` varchar(255) DEFAULT ''",
+            'kop_baris5' => "ALTER TABLE `sekolah` ADD COLUMN `kop_baris5` varchar(255) DEFAULT ''",
+            'kop_baris6' => "ALTER TABLE `sekolah` ADD COLUMN `kop_baris6` varchar(255) DEFAULT ''",
+            'kop_baris7' => "ALTER TABLE `sekolah` ADD COLUMN `kop_baris7` varchar(255) DEFAULT ''",
+            'kop_styles' => 'ALTER TABLE `sekolah` ADD COLUMN `kop_styles` text',
+        ];
+        foreach ($alterMap as $colName => $sql) {
+            if (!isset($cols[$colName])) {
+                $pdo->exec($sql);
+            }
+        }
+    } catch (Throwable $e) {
+        // Abaikan jika hak akses ALTER TABLE dibatasi di hosting
+    }
+}
+
 function get_school_profile(PDO $pdo): array
 {
+    ensure_school_columns($pdo);
+
+    $defaultsRow = [
+        'id' => 1,
+        'nama_sekolah' => 'SMP Negeri 1 Nusantara',
+        'npsn' => '20532184',
+        'alamat' => 'Jl. Pendidikan No. 45',
+        'kelurahan' => 'Menteng',
+        'kecamatan' => 'Menteng',
+        'kota' => 'Kota Jakarta Pusat',
+        'provinsi' => 'DKI Jakarta',
+        'telepon' => '(021) 3190-4421',
+        'email' => 'akademik@smpn1nusantara.sch.id',
+        'kepala_sekolah' => 'Dr. Hendra Wijaya, M.Pd.',
+        'nip_kepala_sekolah' => '19710412 199802 1 003',
+        'tahun_ajaran' => '2026/2027',
+        'semester' => 'Ganjil',
+        'tanggal_rapor' => '19 Oktober 2026',
+        'hari_efektif' => 62,
+        'app_name' => 'SiSTS SMP',
+        'app_logo' => '',
+        'logo_kiri' => '',
+        'logo_kanan' => '',
+        'kop_baris1' => 'PEMERINTAH DKI JAKARTA · DINAS PENDIDIKAN',
+        'kop_baris2' => 'SMP NEGERI 1 NUSANTARA',
+        'kop_baris3' => 'Jl. Pendidikan No. 45, Kec. Menteng, Kota Jakarta Pusat · NPSN: 20532184',
+        'kop_baris4' => 'Telp. (021) 3190-4421 · Email: akademik@smpn1nusantara.sch.id',
+        'kop_baris5' => '',
+        'kop_baris6' => 'LAPORAN HASIL BELAJAR SUMATIF TENGAH SEMESTER (STS)',
+        'kop_baris7' => 'Kurikulum Merdeka · Fase D (Tingkat SMP)',
+        'kop_styles' => '',
+    ];
+
     $row = $pdo->query('SELECT * FROM sekolah WHERE id = 1')->fetch();
-    if (!$row) {
-        return [
-            'id' => 1,
-            'nama_sekolah' => 'SMP Negeri 1 Nusantara',
-            'npsn' => '20532184',
-            'alamat' => 'Jl. Pendidikan No. 45',
-            'kelurahan' => 'Menteng',
-            'kecamatan' => 'Menteng',
-            'kota' => 'Kota Jakarta Pusat',
-            'provinsi' => 'DKI Jakarta',
-            'telepon' => '(021) 3190-4421',
-            'email' => 'akademik@smpn1nusantara.sch.id',
-            'kepala_sekolah' => 'Dr. Hendra Wijaya, M.Pd.',
-            'nip_kepala_sekolah' => '19710412 199802 1 003',
-            'tahun_ajaran' => '2026/2027',
-            'semester' => 'Ganjil',
-            'tanggal_rapor' => '19 Oktober 2026',
-            'hari_efektif' => 62,
-            'app_name' => 'SiSTS SMP',
-            'app_logo' => '',
-            'logo_kiri' => '',
-            'logo_kanan' => '',
-            'kop_baris1' => 'PEMERINTAH DKI JAKARTA · DINAS PENDIDIKAN',
-            'kop_baris2' => 'SMP NEGERI 1 NUSANTARA',
-            'kop_baris3' => 'Jl. Pendidikan No. 45, Kec. Menteng, Kota Jakarta Pusat · NPSN: 20532184',
-            'kop_baris4' => 'Telp. (021) 3190-4421 · Email: akademik@smpn1nusantara.sch.id',
-            'kop_baris5' => '',
-            'kop_baris6' => 'LAPORAN HASIL BELAJAR SUMATIF TENGAH SEMESTER (STS)',
-            'kop_baris7' => 'Kurikulum Merdeka · Fase D (Tingkat SMP)',
-            'kop_styles_array' => default_kop_styles(),
-        ];
+    if (!is_array($row)) {
+        $defaultsRow['kop_styles_array'] = default_kop_styles();
+        return $defaultsRow;
+    }
+
+    foreach ($defaultsRow as $k => $defVal) {
+        if (!array_key_exists($k, $row) || $row[$k] === null) {
+            $row[$k] = $defVal;
+        }
     }
 
     $decoded = json_decode((string) ($row['kop_styles'] ?? ''), true);
+    if (!is_array($decoded)) {
+        $decoded = [];
+    }
     $defaults = default_kop_styles();
     $styles = [];
     foreach ($defaults as $key => $def) {
+        $entry = isset($decoded[$key]) && is_array($decoded[$key]) ? $decoded[$key] : [];
         $styles[$key] = [
-            'bold' => isset($decoded[$key]['bold']) ? (bool) $decoded[$key]['bold'] : $def['bold'],
-            'italic' => isset($decoded[$key]['italic']) ? (bool) $decoded[$key]['italic'] : $def['italic'],
-            'fontSize' => isset($decoded[$key]['fontSize']) ? (int) $decoded[$key]['fontSize'] : $def['fontSize'],
+            'bold' => isset($entry['bold']) ? (bool) $entry['bold'] : $def['bold'],
+            'italic' => isset($entry['italic']) ? (bool) $entry['italic'] : $def['italic'],
+            'fontSize' => isset($entry['fontSize']) ? max(8, min(36, (int) $entry['fontSize'])) : $def['fontSize'],
         ];
     }
     $row['kop_styles_array'] = $styles;

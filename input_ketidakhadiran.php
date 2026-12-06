@@ -30,13 +30,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           catatan_wali_kelas = VALUES(catatan_wali_kelas)
     ");
 
-    foreach ($studentIds as $sidRaw) {
-        $sid = (int) $sidRaw;
-        $sakit = max(0, (int) ($sakitArr[$sid] ?? 0));
-        $izin = max(0, (int) ($izinArr[$sid] ?? 0));
-        $alpha = max(0, (int) ($alphaArr[$sid] ?? 0));
-        $catatan = trim((string) ($catatanArr[$sid] ?? ''));
-        $upsertStmt->execute([$sid, $sakit, $izin, $alpha, $catatan]);
+    if (is_array($studentIds)) {
+        foreach ($studentIds as $sidRaw) {
+            $sid = (int) $sidRaw;
+            $sakit = max(0, (int) (is_array($sakitArr) ? ($sakitArr[$sid] ?? 0) : 0));
+            $izin = max(0, (int) (is_array($izinArr) ? ($izinArr[$sid] ?? 0) : 0));
+            $alpha = max(0, (int) (is_array($alphaArr) ? ($alphaArr[$sid] ?? 0) : 0));
+            $catatan = trim((string) (is_array($catatanArr) ? ($catatanArr[$sid] ?? '') : ''));
+            $upsertStmt->execute([$sid, $sakit, $izin, $alpha, $catatan]);
+        }
     }
 
     set_flash('success', 'Data ketidakhadiran & catatan wali kelas berhasil disimpan.');

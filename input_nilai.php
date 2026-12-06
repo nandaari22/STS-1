@@ -51,14 +51,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ");
 
         $savedCount = 0;
-        foreach ($studentIds as $sidRaw) {
-            $sid = (int) $sidRaw;
-            $tp1 = $parseScore($tp1Arr[$sid] ?? '');
-            $tp2 = $parseScore($tp2Arr[$sid] ?? '');
-            $tp3 = $parseScore($tp3Arr[$sid] ?? '');
-            $sts = $parseScore($stsArr[$sid] ?? '');
-            $upsertStmt->execute([$sid, $selectedMapelId, $tp1, $tp2, $tp3, $sts]);
-            $savedCount++;
+        if (is_array($studentIds)) {
+            foreach ($studentIds as $sidRaw) {
+                $sid = (int) $sidRaw;
+                $tp1 = $parseScore(is_array($tp1Arr) ? ($tp1Arr[$sid] ?? '') : '');
+                $tp2 = $parseScore(is_array($tp2Arr) ? ($tp2Arr[$sid] ?? '') : '');
+                $tp3 = $parseScore(is_array($tp3Arr) ? ($tp3Arr[$sid] ?? '') : '');
+                $sts = $parseScore(is_array($stsArr) ? ($stsArr[$sid] ?? '') : '');
+                $upsertStmt->execute([$sid, $selectedMapelId, $tp1, $tp2, $tp3, $sts]);
+                $savedCount++;
+            }
         }
 
         set_flash('success', "Berhasil menyimpan {$savedCount} nilai siswa untuk mata pelajaran {$selectedSubject['nama']}.");
@@ -268,8 +270,8 @@ require __DIR__ . '/includes/layout_top.php';
 </form>
 
 <script>
-const EXPECTED_CODE = <?= json_encode($selectedSubject['kode'] ?? '') ?>;
-const EXPECTED_NAME = <?= json_encode($selectedSubject['nama'] ?? '') ?>;
+const EXPECTED_CODE = <?= json_safe($selectedSubject['kode'] ?? '') ?>;
+const EXPECTED_NAME = <?= json_safe($selectedSubject['nama'] ?? '') ?>;
 
 function applyInputStyle(input) {
   const raw = input.value.trim();
@@ -333,7 +335,7 @@ document.querySelectorAll('.score-row').forEach(updateRowAverage);
 function downloadScoreTemplate() {
   const sampleRows = [
     <?php foreach ($rows as $r): ?>
-      { 'Kode Mapel': EXPECTED_CODE, 'Mata Pelajaran': EXPECTED_NAME, 'NIS': <?= json_encode($r['nis']) ?>, 'Nama Siswa': <?= json_encode($r['nama']) ?>, 'TP1': <?= $r['tp1'] !== null ? (int) $r['tp1'] : 80 ?>, 'TP2': <?= $r['tp2'] !== null ? (int) $r['tp2'] : 82 ?>, 'TP3': <?= $r['tp3'] !== null ? (int) $r['tp3'] : 84 ?>, 'STS': <?= $r['sts'] !== null ? (int) $r['sts'] : 83 ?> },
+      { 'Kode Mapel': EXPECTED_CODE, 'Mata Pelajaran': EXPECTED_NAME, 'NIS': <?= json_safe($r['nis']) ?>, 'Nama Siswa': <?= json_safe($r['nama']) ?>, 'TP1': <?= $r['tp1'] !== null ? (int) $r['tp1'] : 80 ?>, 'TP2': <?= $r['tp2'] !== null ? (int) $r['tp2'] : 82 ?>, 'TP3': <?= $r['tp3'] !== null ? (int) $r['tp3'] : 84 ?>, 'STS': <?= $r['sts'] !== null ? (int) $r['sts'] : 83 ?> },
     <?php endforeach; ?>
   ];
   const ws = XLSX.utils.json_to_sheet(sampleRows.length ? sampleRows : [

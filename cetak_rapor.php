@@ -494,8 +494,8 @@ require __DIR__ . '/includes/layout_top.php';
 
 <script>
 const RAPOR_PDF_DATA = {
-  paperSize: <?= json_encode($paperSize) ?>,
-  profile: <?= json_encode([
+  paperSize: <?= json_safe($paperSize) ?>,
+  profile: <?= json_safe([
       'namaSekolah' => $schoolProfile['nama_sekolah'],
       'kota' => $schoolProfile['kota'],
       'tanggalRapor' => $schoolProfile['tanggal_rapor'],
@@ -516,9 +516,9 @@ const RAPOR_PDF_DATA = {
       ],
       'styles' => $styles,
   ]) ?>,
-  wajibSubjects: <?= json_encode(array_map(static fn($m) => ['id' => (int) $m['id'], 'nama' => $m['nama']], $wajibSubjects)) ?>,
-  mulokSubjects: <?= json_encode(array_map(static fn($m) => ['id' => (int) $m['id'], 'nama' => $m['nama']], $mulokSubjects)) ?>,
-  students: <?= json_encode($pdfStudentsPayload) ?>
+  wajibSubjects: <?= json_safe(array_map(static fn($m) => ['id' => (int) $m['id'], 'nama' => $m['nama']], $wajibSubjects)) ?>,
+  mulokSubjects: <?= json_safe(array_map(static fn($m) => ['id' => (int) $m['id'], 'nama' => $m['nama']], $mulokSubjects)) ?>,
+  students: <?= json_safe($pdfStudentsPayload) ?>
 };
 
 function getFontStyle(st) {
@@ -1121,8 +1121,8 @@ async function exportPdfRapor() {
 </div>
 
 <script>
-const DEFAULT_KOP_TEXTS = <?= json_encode($defaultKopTexts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-const DEFAULT_KOP_STYLES_MAP = <?= json_encode(default_kop_styles(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+const DEFAULT_KOP_TEXTS = <?= json_safe($defaultKopTexts) ?>;
+const DEFAULT_KOP_STYLES_MAP = <?= json_safe(default_kop_styles()) ?>;
 const KOP_KEYS = ['baris1', 'baris2', 'baris3', 'baris4', 'baris5', 'baris6', 'baris7'];
 
 function openKopModal(tab) {

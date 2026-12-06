@@ -8,7 +8,7 @@ declare(strict_types=1);
  * - array $schoolProfile
  */
 $role = current_role() ?? 'guru';
-$appName = $schoolProfile['app_name'] ?: 'SiSTS SMP';
+$appName = !empty($schoolProfile['app_name']) ? (string) $schoolProfile['app_name'] : 'SiSTS SMP';
 $flash = get_flash();
 
 $teacherMenus = [

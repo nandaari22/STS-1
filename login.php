@@ -28,9 +28,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $user = $stmt->fetch();
 
             if ($user && password_verify($password, (string) $user['password_hash'])) {
-                $_SESSION['user_role'] = $user['role']; // 'admin' or 'guru'
+                $_SESSION['user_role'] = (string) $user['role']; // 'admin' or 'guru'
                 $_SESSION['user_id'] = (int) $user['id'];
-                $_SESSION['user_name'] = $user['nama'];
+                $_SESSION['user_name'] = (string) $user['nama'];
                 unset($_SESSION['student_id']);
                 redirect_to('dashboard.php');
             } else {
@@ -168,7 +168,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   </div>
 
   <script>
-    const allStudents = <?= json_encode($students) ?>;
+    const allStudents = <?= json_safe($students) ?>;
     function filterStudentsByClass(kelasId) {
       const siswaSelect = document.getElementById('loginSiswaSelect');
       const submitBtn = document.getElementById('submitSiswaBtn');

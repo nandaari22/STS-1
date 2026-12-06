@@ -6,7 +6,18 @@ require_once __DIR__ . '/includes/auth.php';
 $_SESSION = [];
 if (ini_get('session.use_cookies')) {
     $params = session_get_cookie_params();
-    setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
+    $sessName = session_name();
+    if (is_string($sessName) && $sessName !== '') {
+        setcookie(
+            $sessName,
+            '',
+            time() - 42000,
+            (string) ($params['path'] ?? '/'),
+            (string) ($params['domain'] ?? ''),
+            (bool) ($params['secure'] ?? false),
+            (bool) ($params['httponly'] ?? true)
+        );
+    }
 }
 session_destroy();
 redirect_to('login.php');

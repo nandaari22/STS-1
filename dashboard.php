@@ -479,7 +479,7 @@ if ($role === 'admin' || $role === 'guru'):
         WHERE s.id = ?
     ');
     $stmt->execute([$studentId]);
-    $student = $stmt->fetch();
+    $student = $stmt->fetch() ?: [];
 
     $nilaiStmt = $pdo->prepare('
         SELECT m.kode, m.nama, m.kelompok, m.kktp, n.tp1, n.tp2, n.tp3, n.sts
@@ -538,7 +538,7 @@ if ($role === 'admin' || $role === 'guru'):
           <span class="font-mono tabular-nums">NIS <?= e($student['nis'] ?? '-') ?></span>
           · <span class="font-mono tabular-nums">NISN <?= e($student['nisn'] ?? '-') ?></span>
           · <span class="font-semibold text-white">Kelas <?= e($student['nama_kelas'] ?? '-') ?></span>
-          · <span>Wali Kelas: <?= e($student['nama_wali'] ?: '-') ?></span>
+          · <span>Wali Kelas: <?= e(!empty($student['nama_wali']) ? $student['nama_wali'] : '-') ?></span>
         </p>
       </div>
       <a href="cetak_rapor.php"
@@ -625,7 +625,7 @@ if ($role === 'admin' || $role === 'guru'):
         <div class="border-b border-slate-200 bg-gradient-to-r from-indigo-50/80 to-blue-50/40 px-5 py-4">
           <h2 class="text-base font-semibold text-slate-900">Catatan Wali Kelas</h2>
           <p class="mt-0.5 text-xs text-slate-500">
-            <?= e($student['nama_wali'] ?: 'Wali Kelas') ?> · Kelas <?= e($student['nama_kelas'] ?? '-') ?>
+            <?= e(!empty($student['nama_wali']) ? $student['nama_wali'] : 'Wali Kelas') ?> · Kelas <?= e($student['nama_kelas'] ?? '-') ?>
           </p>
         </div>
         <div class="p-5">

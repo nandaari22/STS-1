@@ -17,7 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int) ($_POST['id'] ?? 0);
         $namaKelas = trim((string) ($_POST['nama_kelas'] ?? ''));
         $tingkat = (int) ($_POST['tingkat'] ?? 7);
-        $waliKelasId = ($_POST['wali_kelas_id'] ?? '') !== '' ? (int) $_POST['wali_kelas_id'] : null;
+        $waliRaw = trim((string) ($_POST['wali_kelas_id'] ?? ''));
+        $waliKelasId = ($waliRaw !== '' && (int) $waliRaw > 0) ? (int) $waliRaw : null;
         $ruang = trim((string) ($_POST['ruang'] ?? ''));
         $kapasitas = max(1, (int) ($_POST['kapasitas'] ?? 32));
         $tahunAjaran = trim((string) ($_POST['tahun_ajaran'] ?? $schoolProfile['tahun_ajaran']));
@@ -105,7 +106,7 @@ $editRow = null;
 if (isset($_GET['edit'])) {
     $stmt = $pdo->prepare('SELECT * FROM kelas WHERE id = ?');
     $stmt->execute([(int) $_GET['edit']]);
-    $editRow = $stmt->fetch();
+    $editRow = $stmt->fetch() ?: null;
 }
 
 require __DIR__ . '/includes/layout_top.php';
