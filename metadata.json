@@ -1,0 +1,6 @@
+{
+  "name": "SiSTS SMP — Sistem Penilaian Sumatif Tengah Semester",
+  "description": "Sistem aplikasi manajemen Sumatif Tengah Semester (STS) tingkat SMP dengan dashboard intuitif untuk guru dan siswa, pengelolaan kelas, siswa, wali kelas, input nilai, ketidakhadiran, dan cetak rapor STS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
